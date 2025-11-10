@@ -1,0 +1,35 @@
+<!-- views/partials/footer.ejs -->
+    <footer class="bg-white border-t border-gray-200 mt-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="text-gray-600 text-sm">
+                    <p>&copy; <%= new Date().getFullYear() %> SecureCoda. All rights reserved.</p>
+                </div>
+                <div class="flex items-center space-x-4 mt-4 md:mt-0">
+                    <a href="#" class="text-gray-500 hover:text-blue-600 transition-colors">
+                        <i class="fab fa-github text-xl"></i>
+                    </a>
+                    <a href="#" class="text-gray-500 hover:text-blue-600 transition-colors">
+                        <i class="fas fa-book text-xl"></i>
+                    </a>
+                    <span class="text-gray-400 text-sm">
+                        v1.0.0
+                    </span>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Auto-refresh script for dashboard pages -->
+    <script>
+        // Auto-refresh every 30 seconds
+        let autoRefresh = <%= typeof enableAutoRefresh !== 'undefined' && enableAutoRefresh ? 'true' : 'false' %>;
+        
+        if (autoRefresh) {
+            setInterval(() => {
+                location.reload();
+            }, 30000);
+        }
+    </script>
+</body>
+</html>

@@ -7,6 +7,35 @@ class AlertModel {
   static create(alertData) {
     try {
       const db = getDatabase();
+      const detailsJson = JSON.stringify(alertData.details || {});
+
+      const existingStmt = db.prepare(`
+        SELECT id FROM alerts
+        WHERE alert_type = ?
+          AND severity = ?
+          AND COALESCE(document_id, '') = COALESCE(?, '')
+          AND COALESCE(table_id, '') = COALESCE(?, '')
+          AND COALESCE(page_id, '') = COALESCE(?, '')
+          AND description = ?
+          AND details = ?
+          AND status = 'open'
+      `);
+
+      const existing = existingStmt.get(
+        alertData.alert_type,
+        alertData.severity,
+        alertData.document_id || null,
+        alertData.table_id || null,
+        alertData.page_id || null,
+        alertData.description,
+        detailsJson
+      );
+
+      if (existing) {
+        logger.info(`Duplicate alert skipped, existing ID: ${existing.id}`);
+        return this.findById(existing.id);
+      }
+
       const stmt = db.prepare(`
         INSERT INTO alerts (
           alert_type, severity, document_id, document_name,
@@ -25,7 +54,7 @@ class AlertModel {
         alertData.page_id || null,
         alertData.page_name || null,
         alertData.description,
-        JSON.stringify(alertData.details || {}),
+        detailsJson,
         'open'
       );
 

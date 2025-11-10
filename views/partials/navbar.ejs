@@ -1,0 +1,121 @@
+<!-- views/partials/navbar.ejs -->
+<nav class="bg-white shadow-lg border-b border-gray-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="flex justify-between h-16">
+            <div class="flex">
+                <!-- Logo -->
+                <div class="flex-shrink-0 flex items-center">
+                    <a href="/" class="flex items-center space-x-3">
+                        <div class="bg-gradient-to-r from-blue-500 to-blue-600 p-2 rounded-lg">
+                            <i class="fas fa-shield-alt text-white text-xl"></i>
+                        </div>
+                        <span class="text-2xl font-bold bg-gradient-to-r from-blue-600 to-blue-800 bg-clip-text text-transparent">
+                            SecureCoda
+                        </span>
+                    </a>
+                </div>
+                
+                <!-- Navigation Links -->
+                <div class="hidden sm:ml-10 sm:flex sm:space-x-2">
+                    <a href="/" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                        <i class="fas fa-home mr-2"></i>
+                        Dashboard
+                    </a>
+                    <a href="/alerts" class="inline-flex items-center px-4 py-2 text-sm font-medium rounded-lg text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition-colors">
+                        <i class="fas fa-exclamation-triangle mr-2"></i>
+                        Alerts
+                    </a>
+                </div>
+            </div>
+            
+            <!-- Right side buttons -->
+            <div class="flex items-center space-x-3">
+                <button onclick="triggerScan()" class="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all">
+                    <i class="fas fa-sync-alt mr-2"></i>
+                    Scan Now
+                </button>
+                
+                <button onclick="testConnection()" class="inline-flex items-center px-4 py-2 border border-gray-300 text-sm font-medium rounded-lg text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all">
+                    <i class="fas fa-plug mr-2"></i>
+                    Test Connection
+                </button>
+            </div>
+        </div>
+    </div>
+</nav>
+
+<!-- Notification Toast Container -->
+<div id="toast-container" class="fixed top-20 right-4 z-50 space-y-2"></div>
+
+<script>
+    // Trigger manual scan
+    async function triggerScan() {
+        showToast('Scan triggered! This may take a few minutes...', 'info');
+        
+        try {
+            const response = await fetch('/api/scan', { method: 'POST' });
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast('Scan started successfully!', 'success');
+                setTimeout(() => location.reload(), 3000);
+            } else {
+                showToast('Failed to start scan: ' + data.error, 'error');
+            }
+        } catch (error) {
+            showToast('Error: ' + error.message, 'error');
+        }
+    }
+    
+    // Test Coda connection
+    async function testConnection() {
+        showToast('Testing connection...', 'info');
+        
+        try {
+            const response = await fetch('/api/connection/test');
+            const data = await response.json();
+            
+            if (data.success) {
+                showToast('Connection successful!', 'success');
+            } else {
+                showToast('Connection failed: ' + data.error, 'error');
+            }
+        } catch (error) {
+            showToast('Error: ' + error.message, 'error');
+        }
+    }
+    
+    // Show toast notification
+    function showToast(message, type = 'info') {
+        const colors = {
+            success: 'bg-green-500',
+            error: 'bg-red-500',
+            warning: 'bg-yellow-500',
+            info: 'bg-blue-500'
+        };
+        
+        const icons = {
+            success: 'fa-check-circle',
+            error: 'fa-times-circle',
+            warning: 'fa-exclamation-circle',
+            info: 'fa-info-circle'
+        };
+        
+        const toast = document.createElement('div');
+        toast.className = `${colors[type]} text-white px-6 py-4 rounded-lg shadow-lg flex items-center space-x-3 fade-in max-w-md`;
+        toast.innerHTML = `
+            <i class="fas ${icons[type]} text-xl"></i>
+            <span class="flex-1">${message}</span>
+            <button onclick="this.parentElement.remove()" class="text-white hover:text-gray-200">
+                <i class="fas fa-times"></i>
+            </button>
+        `;
+        
+        document.getElementById('toast-container').appendChild(toast);
+        
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            setTimeout(() => toast.remove(), 300);
+        }, 5000);
+    }
+</script>

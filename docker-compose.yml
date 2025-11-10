@@ -1,0 +1,30 @@
+# docker-compose.yml
+version: '3.8'
+
+services:
+  securecoda:
+    build: .
+    container_name: securecoda-app
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - CODA_API_TOKEN=${CODA_API_TOKEN}
+      - CODA_API_BASE_URL=https://coda.io/apis/v1
+      - SCAN_INTERVAL_MINUTES=10
+      - INACTIVE_DAYS_THRESHOLD=90
+      - ENABLE_SENSITIVE_DATA_SCAN=true
+      - ENABLE_PUBLIC_SHARE_DETECTION=true
+      - ENABLE_INACTIVE_DOCUMENT_DETECTION=true
+      - LOG_LEVEL=info
+    volumes:
+      - ./logs:/app/logs
+      - ./database.sqlite:/app/database.sqlite
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/api/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
