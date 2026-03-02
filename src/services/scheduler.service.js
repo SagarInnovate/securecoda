@@ -7,65 +7,29 @@ const logger = require('../config/logger.config');
 const codaConfig = require('../config/coda.config');
 
 class SchedulerService {
-  constructor() {
-    this.tasks = [];
-    this.isRunning = false;
-  }
-
-  // Start scheduler
+  // Start scheduler (idempotent simple cron)
   start() {
-    if (this.isRunning) {
-      logger.warn('Scheduler is already running');
-      return;
-    }
-
     const intervalMinutes = codaConfig.scanIntervalMinutes;
-    const cronExpression = `*/${intervalMinutes} * * * *`; // Every N minutes
+    const cronExpression = `*/${intervalMinutes} * * * *`;
 
     logger.info(`Starting scheduler with interval: ${intervalMinutes} minutes`);
 
-    // Schedule document scanning
-    const scanTask = cron.schedule(cronExpression, async () => {
-      await this.runScheduledScan();
+    cron.schedule(cronExpression, () => {
+      this.runScheduledScan();
     });
 
-    this.tasks.push(scanTask);
-    this.isRunning = true;
+    // Initial delayed run
+    setTimeout(() => this.runScheduledScan(), 10000);
 
     logger.info('Scheduler started successfully');
-
-    // Run initial scan after 10 seconds
-    setTimeout(() => {
-      this.runScheduledScan();
-    }, 10000);
-  }
-
-  // Stop scheduler
-  stop() {
-    if (!this.isRunning) {
-      logger.warn('Scheduler is not running');
-      return;
-    }
-
-    this.tasks.forEach(task => task.stop());
-    this.tasks = [];
-    this.isRunning = false;
-
-    logger.info('Scheduler stopped');
   }
 
   // Run scheduled scan
   async runScheduledScan() {
-    if (this.currentScanId) {
-      logger.warn('Scan already in progress, skipping...');
-      return;
-    }
-
     let scanId;
     try {
       logger.info('Starting scheduled scan...');
       scanId = ScanModel.create('scheduled_scan');
-      this.currentScanId = scanId;
 
       const result = await documentService.scanAllDocuments();
 
@@ -91,7 +55,7 @@ class SchedulerService {
         ScanModel.complete(scanId, false, error.message);
       }
     } finally {
-      this.currentScanId = null;
+      // nothing
     }
   }
 
@@ -101,14 +65,9 @@ class SchedulerService {
     return await this.runScheduledScan();
   }
 
-  // Get scheduler status
+  // Minimal status
   getStatus() {
-    return {
-      isRunning: this.isRunning,
-      scanInterval: codaConfig.scanIntervalMinutes,
-      activeTasks: this.tasks.length,
-      currentScanInProgress: !!this.currentScanId
-    };
+    return { scanInterval: codaConfig.scanIntervalMinutes };
   }
 }
 

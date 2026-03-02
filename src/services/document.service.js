@@ -7,110 +7,97 @@ const codaConfig = require('../config/coda.config');
 class DocumentService {
   // Scan all documents
   async scanAllDocuments() {
-    try {
-      logger.info('Starting full document scan...');
-      
-      const documents = await codaService.listDocuments();
-      const allAlerts = [];
+    logger.info('Starting full document scan...');
 
-      // Detect inactive documents
-      if (codaConfig.enableInactiveDocumentDetection) {
-        const inactiveAlerts = detectionService.detectInactiveDocuments(documents);
-        allAlerts.push(...inactiveAlerts);
-      }
+    const documents = await codaService.listDocuments();
+    const alerts = [];
 
-      // Detect public documents
-      if (codaConfig.enablePublicShareDetection) {
-        const publicAlerts = detectionService.detectPublicDocuments(documents);
-        allAlerts.push(...publicAlerts);
-      }
-
-      // Scan each document for sensitive data
-      if (codaConfig.enableSensitiveDataScan) {
-        for (const doc of documents) {
-          try {
-            const docAlerts = await this.scanDocument(doc);
-            allAlerts.push(...docAlerts);
-          } catch (error) {
-            logger.error(`Error scanning document ${doc.id}:`, error.message);
-          }
-        }
-      }
-
-      logger.info(`Scan completed. Total alerts: ${allAlerts.length}`);
-      return {
-        documentsScanned: documents.length,
-        alerts: allAlerts
-      };
-    } catch (error) {
-      logger.error('Error in scanAllDocuments:', error);
-      throw error;
+    if (codaConfig.enableInactiveDocumentDetection) {
+      alerts.push(...detectionService.detectInactiveDocuments(documents));
     }
+
+    if (codaConfig.enablePublicShareDetection) {
+      alerts.push(...detectionService.detectPublicDocuments(documents));
+    }
+
+    if (codaConfig.enableSensitiveDataScan && documents.length) {
+      const documentAlerts = await Promise.all(
+        documents.map(doc =>
+          this.scanDocument(doc).catch(error => {
+            logger.error(`Error scanning document ${doc.id}: ${error.message}`);
+            return [];
+          })
+        )
+      );
+
+      documentAlerts.flat().forEach(alert => alerts.push(alert));
+    }
+
+    logger.info(`Scan completed. Total alerts: ${alerts.length}`);
+    return {
+      documentsScanned: documents.length,
+      alerts
+    };
   }
 
   // Scan single document
   async scanDocument(doc) {
+    logger.info(`Scanning document: ${doc.name} (${doc.id})`);
+
     const alerts = [];
 
-    try {
-      logger.info(`Scanning document: ${doc.name} (${doc.id})`);
+    const [tables, pages] = await Promise.all([
+      codaService.listTables(doc.id),
+      codaService.listPages(doc.id)
+    ]);
 
-      // Scan tables
-      const tables = await codaService.listTables(doc.id);
-      for (const table of tables) {
+    const tableAlerts = await Promise.all(
+      tables.map(async table => {
         try {
           const rows = await codaService.getTableRows(doc.id, table.id);
-          const tableAlerts = detectionService.detectSensitiveDataInTable(
-            doc.id,
-            doc.name,
-            table,
-            rows
-          );
-          alerts.push(...tableAlerts);
+          return detectionService.detectSensitiveDataInTable(doc.id, doc.name, table, rows);
         } catch (error) {
-          logger.error(`Error scanning table ${table.id}:`, error.message);
+          logger.error(`Table scan failed ${table.id}: ${error.message}`);
+          return [];
         }
-      }
+      })
+    );
 
-      // Scan pages
-      const pages = await codaService.listPages(doc.id);
-      for (const page of pages) {
+    tableAlerts.flat().forEach(alert => alerts.push(alert));
+
+    const pageAlerts = await Promise.all(
+      pages.map(async page => {
         try {
           const content = await codaService.getPageContent(doc.id, page.id);
-          const pageAlerts = detectionService.detectSensitiveDataInPage(
-            doc.id,
-            doc.name,
-            page,
-            content
-          );
-          alerts.push(...pageAlerts);
+          return detectionService.detectSensitiveDataInPage(doc.id, doc.name, page, content);
         } catch (error) {
-          logger.error(`Error scanning page ${page.id}:`, error.message);
+          logger.error(`Page scan failed ${page.id}: ${error.message}`);
+          return [];
         }
-      }
+      })
+    );
 
-      // Check permissions (if available)
-      try {
-        const permissions = await codaService.getDocumentPermissions(doc.id);
-        if (permissions) {
-          const sharingAlerts = detectionService.detectExternalSharing(
-            doc.id,
-            doc.name,
-            permissions
-          );
-          alerts.push(...sharingAlerts);
-        }
-      } catch (error) {
-        // Permissions API might not be available
-        logger.debug(`Could not check permissions for document ${doc.id}`);
-      }
+    pageAlerts.flat().forEach(alert => alerts.push(alert));
 
-      logger.info(`Document ${doc.name} scanned. Found ${alerts.length} alerts.`);
-    } catch (error) {
-      logger.error(`Error scanning document ${doc.id}:`, error);
-    }
+    const sharingAlerts = await this.getSharingAlerts(doc);
+    alerts.push(...sharingAlerts);
 
+    logger.info(`Document ${doc.name} scanned. Found ${alerts.length} alerts.`);
     return alerts;
+  }
+
+  async getSharingAlerts(doc) {
+    try {
+      const permissions = await codaService.getDocumentPermissions(doc.id);
+      if (!permissions) {
+        return [];
+      }
+
+      return detectionService.detectExternalSharing(doc.id, doc.name, permissions);
+    } catch (error) {
+      logger.debug(`Could not fetch permissions for document ${doc.id}`);
+      return [];
+    }
   }
 
   // Get document summary

@@ -24,36 +24,21 @@ class RemediationService {
       let success = false;
       let errorMessage = null;
 
+      const actionMap = {
+        [REMEDIATION_ACTIONS.DELETE_DOCUMENT]: () => this.deleteDocument(alert),
+        [REMEDIATION_ACTIONS.DELETE_TABLE]: () => this.deleteTable(alert),
+        [REMEDIATION_ACTIONS.DELETE_PAGE]: () => this.deletePage(alert),
+        [REMEDIATION_ACTIONS.UPDATE_PERMISSIONS]: () => this.updatePermissions(alert),
+        [REMEDIATION_ACTIONS.MARK_RESOLVED]: async () => ({ message: 'Marked as resolved' })
+      };
+
       try {
-        switch (action) {
-          case REMEDIATION_ACTIONS.DELETE_DOCUMENT:
-            result = await this.deleteDocument(alert);
-            success = true;
-            break;
-
-          case REMEDIATION_ACTIONS.DELETE_TABLE:
-            result = await this.deleteTable(alert);
-            success = true;
-            break;
-
-          case REMEDIATION_ACTIONS.DELETE_PAGE:
-            result = await this.deletePage(alert);
-            success = true;
-            break;
-
-          case REMEDIATION_ACTIONS.UPDATE_PERMISSIONS:
-            result = await this.updatePermissions(alert);
-            success = true;
-            break;
-
-          case REMEDIATION_ACTIONS.MARK_RESOLVED:
-            result = { message: 'Marked as resolved' };
-            success = true;
-            break;
-
-          default:
-            throw new Error(`Unknown remediation action: ${action}`);
+        const handler = actionMap[action];
+        if (!handler) {
+          throw new Error(`Unknown remediation action: ${action}`);
         }
+        result = await handler();
+        success = true;
       } catch (error) {
         success = false;
         errorMessage = error.message;

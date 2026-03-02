@@ -63,37 +63,40 @@ class DetectionService {
     const alerts = [];
 
     rows.forEach((row, index) => {
-      // Extract all text from row values
-      const rowText = Object.values(row.values || {})
-        .map(val => {
-          if (typeof val === 'object' && val !== null) {
-            return JSON.stringify(val);
-          }
-          return String(val);
-        })
+      const rowValues = Object.values(row.values || {});
+      if (rowValues.length === 0) {
+        return;
+      }
+
+      const rowText = rowValues
+        .map(value => (typeof value === 'object' && value !== null)
+          ? JSON.stringify(value)
+          : String(value)
+        )
         .join(' ');
 
       const findings = scanForSensitiveData(rowText);
-
-      if (findings.length > 0) {
-        const highestSeverity = this.getHighestSeverity(findings);
-        
-        alerts.push({
-          alert_type: ALERT_TYPES.SENSITIVE_DATA_TABLE,
-          severity: highestSeverity,
-          document_id: docId,
-          document_name: docName,
-          table_id: table.id,
-          table_name: table.name,
-          description: `Sensitive data detected in table row`,
-          details: {
-            row_id: row.id,
-            row_index: index + 1,
-            findings: findings,
-            table_type: table.tableType
-          }
-        });
+      if (!findings.length) {
+        return;
       }
+
+      const severity = determineSeverity(findings);
+
+      alerts.push({
+        alert_type: ALERT_TYPES.SENSITIVE_DATA_TABLE,
+        severity,
+        document_id: docId,
+        document_name: docName,
+        table_id: table.id,
+        table_name: table.name,
+        description: 'Sensitive data detected in table row',
+        details: {
+          row_id: row.id,
+          row_index: index + 1,
+          findings,
+          table_type: table.tableType
+        }
+      });
     });
 
     logger.info(`Detected ${alerts.length} sensitive data issues in table ${table.name}`);
@@ -104,64 +107,38 @@ class DetectionService {
   detectSensitiveDataInPage(docId, docName, page, content) {
     const alerts = [];
 
-    // Extract text from content (might be HTML or markdown)
-    let textContent = '';
-    if (typeof content === 'string') {
-      textContent = content;
-          } else if (content.contentHtml) {
-      textContent = content.contentHtml;
-    } else if (content.content) {
-      textContent = content.content;
+    if (!content) {
+      return alerts;
     }
 
-    // Remove HTML tags for better scanning
-    textContent = textContent.replace(/<[^>]*>/g, ' ');
+    const textContent = extractPlainText(content);
+    if (!textContent) {
+      return alerts;
+    }
 
     const findings = scanForSensitiveData(textContent);
-
-    if (findings.length > 0) {
-      const highestSeverity = this.getHighestSeverity(findings);
-      
-      alerts.push({
-        alert_type: ALERT_TYPES.SENSITIVE_DATA_PAGE,
-        severity: highestSeverity,
-        document_id: docId,
-        document_name: docName,
-        page_id: page.id,
-        page_name: page.name,
-        description: `Sensitive data detected in page content`,
-        details: {
-          findings: findings,
-          page_type: page.contentType
-        }
-      });
+    if (!findings.length) {
+      return alerts;
     }
 
-    logger.info(`Scanned page ${page.name} for sensitive data`);
-    return alerts;
-  }
+    const severity = determineSeverity(findings);
 
-  // Get highest severity from findings
-  getHighestSeverity(findings) {
-    const severityOrder = {
-      'critical': 4,
-      'high': 3,
-      'medium': 2,
-      'low': 1
-    };
-
-    let highest = SEVERITY_LEVELS.LOW;
-    let highestValue = 0;
-
-    findings.forEach(finding => {
-      const value = severityOrder[finding.severity] || 0;
-      if (value > highestValue) {
-        highestValue = value;
-        highest = finding.severity;
+    alerts.push({
+      alert_type: ALERT_TYPES.SENSITIVE_DATA_PAGE,
+      severity,
+      document_id: docId,
+      document_name: docName,
+      page_id: page.id,
+      page_name: page.name,
+      description: 'Sensitive data detected in page content',
+      details: {
+        findings,
+        page_type: page.contentType
       }
     });
 
-    return highest;
+    logger.info(`Scanned page ${page.name} for sensitive data`);
+    return alerts;
   }
 
   // Detect external sharing
@@ -201,6 +178,42 @@ class DetectionService {
     logger.info(`Detected ${alerts.length} external shares for document ${docName}`);
     return alerts;
   }
+}
+
+function extractPlainText(content) {
+  if (typeof content === 'string') {
+    return content.replace(/<[^>]*>/g, ' ');
+  }
+
+  if (content.contentHtml) {
+    return content.contentHtml.replace(/<[^>]*>/g, ' ');
+  }
+
+  if (content.content) {
+    return String(content.content).replace(/<[^>]*>/g, ' ');
+  }
+
+  return '';
+}
+
+function determineSeverity(findings) {
+  if (!findings || !findings.length) {
+    return SEVERITY_LEVELS.LOW;
+  }
+
+  if (findings.some(finding => finding.severity === SEVERITY_LEVELS.CRITICAL)) {
+    return SEVERITY_LEVELS.CRITICAL;
+  }
+
+  if (findings.some(finding => finding.severity === SEVERITY_LEVELS.HIGH)) {
+    return SEVERITY_LEVELS.HIGH;
+  }
+
+  if (findings.some(finding => finding.severity === SEVERITY_LEVELS.MEDIUM)) {
+    return SEVERITY_LEVELS.MEDIUM;
+  }
+
+  return SEVERITY_LEVELS.LOW;
 }
 
 module.exports = new DetectionService();

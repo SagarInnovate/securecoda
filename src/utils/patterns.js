@@ -23,13 +23,6 @@ const SENSITIVE_PATTERNS = {
     severity: 'medium'
   },
 
-  // Phone numbers (various formats)
-  PHONE: {
-    pattern: /\b(?:\+\d{1,3}[-.\s]?)?(?:\(?\d{3}\)?[-.\s]?)?\d{3}[-.\s]?\d{4}\b/g,
-    name: 'Phone Number',
-    severity: 'low'
-  },
-
   // Passwords (common keywords)
   PASSWORD: {
     pattern: /\b(?:password|passwd|pwd|pass)\s*[:=]\s*[\w!@#$%^&*()]+/gi,
@@ -42,55 +35,6 @@ const SENSITIVE_PATTERNS = {
     pattern: /\b(?:api[_-]?key|apikey|api[_-]?secret)\s*[:=]\s*['"]?[\w-]{20,}['"]?/gi,
     name: 'API Key',
     severity: 'critical'
-  },
-
-  // AWS Access Keys
-  AWS_ACCESS_KEY: {
-    pattern: /\b(AKIA[0-9A-Z]{16})\b/g,
-    name: 'AWS Access Key',
-    severity: 'critical'
-  },
-
-  // AWS Secret Keys
-  AWS_SECRET_KEY: {
-    pattern: /\b([A-Za-z0-9/+=]{40})\b/g,
-    name: 'AWS Secret Key',
-    severity: 'critical'
-  },
-
-  // Private Keys
-  PRIVATE_KEY: {
-    pattern: /-----BEGIN (?:RSA |EC |DSA )?PRIVATE KEY-----/g,
-    name: 'Private Key',
-    severity: 'critical'
-  },
-
-  // IP Addresses (IPv4)
-  IP_ADDRESS: {
-    pattern: /\b(?:\d{1,3}\.){3}\d{1,3}\b/g,
-    name: 'IP Address',
-    severity: 'low'
-  },
-
-  // Bank Account Numbers (generic 8-17 digits)
-  BANK_ACCOUNT: {
-    pattern: /\b\d{8,17}\b/g,
-    name: 'Potential Bank Account',
-    severity: 'high'
-  },
-
-  // JWT Tokens
-  JWT_TOKEN: {
-    pattern: /\beyJ[A-Za-z0-9-_=]+\.eyJ[A-Za-z0-9-_=]+\.[A-Za-z0-9-_.+/=]+\b/g,
-    name: 'JWT Token',
-    severity: 'high'
-  },
-
-  // Generic Secrets
-  GENERIC_SECRET: {
-    pattern: /\b(?:secret|token|bearer)\s*[:=]\s*['"]?[\w-]{20,}['"]?/gi,
-    name: 'Generic Secret',
-    severity: 'high'
   }
 };
 

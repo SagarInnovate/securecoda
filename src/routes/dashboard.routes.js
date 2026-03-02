@@ -1,15 +1,19 @@
 // src/routes/dashboard.routes.js
 const express = require('express');
 const router = express.Router();
-const dashboardController = require('../controllers/dashboard.controller');
+const {
+  renderDashboard,
+  renderAlerts,
+  renderAlertDetails
+} = require('../controllers/dashboard.controller');
 
 // Dashboard home
-router.get('/', dashboardController.renderDashboard.bind(dashboardController));
+router.get('/', renderDashboard);
 
 // Alerts page
-router.get('/alerts', dashboardController.renderAlerts.bind(dashboardController));
+router.get('/alerts', renderAlerts);
 
 // Alert details
-router.get('/alerts/:id', dashboardController.renderAlertDetails.bind(dashboardController));
+router.get('/alerts/:id', renderAlertDetails);
 
 module.exports = router;

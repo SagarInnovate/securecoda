@@ -177,39 +177,23 @@ class AlertModel {
   static getStats() {
     try {
       const db = getDatabase();
-      
-      const totalStmt = db.prepare('SELECT COUNT(*) as count FROM alerts');
-      const total = totalStmt.get().count;
 
-      const openStmt = db.prepare("SELECT COUNT(*) as count FROM alerts WHERE status = 'open'");
-      const open = openStmt.get().count;
+      const total = db.prepare('SELECT COUNT(*) as c FROM alerts').get().c;
+      const open = db.prepare("SELECT COUNT(*) as c FROM alerts WHERE status = 'open'").get().c;
+      const resolved = db.prepare("SELECT COUNT(*) as c FROM alerts WHERE status = 'resolved'").get().c;
 
-      const resolvedStmt = db.prepare("SELECT COUNT(*) as count FROM alerts WHERE status = 'resolved'");
-      const resolved = resolvedStmt.get().count;
+      // Simple severity counts for open alerts
+      const countSeverity = severity =>
+        db.prepare("SELECT COUNT(*) as c FROM alerts WHERE status = 'open' AND severity = ?").get(severity).c;
 
-      const bySeverityStmt = db.prepare(`
-        SELECT severity, COUNT(*) as count 
-        FROM alerts 
-        WHERE status = 'open'
-        GROUP BY severity
-      `);
-      const bySeverity = bySeverityStmt.all();
+      const bySeverity = [
+        { severity: 'critical', count: countSeverity('critical') },
+        { severity: 'high', count: countSeverity('high') },
+        { severity: 'medium', count: countSeverity('medium') },
+        { severity: 'low', count: countSeverity('low') }
+      ];
 
-      const byTypeStmt = db.prepare(`
-        SELECT alert_type, COUNT(*) as count 
-        FROM alerts 
-        WHERE status = 'open'
-        GROUP BY alert_type
-      `);
-      const byType = byTypeStmt.all();
-
-      return {
-        total,
-        open,
-        resolved,
-        bySeverity,
-        byType
-      };
+      return { total, open, resolved, bySeverity };
     } catch (error) {
       logger.error('Error getting alert stats:', error);
       throw error;
