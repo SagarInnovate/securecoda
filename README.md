@@ -6,6 +6,18 @@ SecureCoda automatically scans your Coda workspace for security risks — includ
 
 ---
 
+![SecureCoda Hero Banner](./assets/hero_banner.png)
+
+---
+
+## 🖥️ Screenshots
+
+![Dashboard](./assets/dashboard.png)
+
+![Features Overview](./assets/features.png)
+
+---
+
 ## 🚀 Features
 
 - **Automated Security Scanning**
